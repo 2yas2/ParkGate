@@ -10,7 +10,7 @@ public class Messages {
     public Messages(String message) throws ProtocoleException{
         this.message = message;
         options = new HashMap<String,String>();
-        String[] line = message.split(" ");
+        String[] line = message.split(" ",-1);
         command = line[0];
         int i = 1;
         while(i<line.length){
@@ -32,6 +32,10 @@ public class Messages {
 
     public String getCommand() {
         return command;
+    }
+
+    public int getNbParam(){
+        return options.size();
     }
 
     public String getOptions(String cle) throws ProtocoleException{
