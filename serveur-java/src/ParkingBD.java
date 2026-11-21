@@ -1,4 +1,5 @@
 import java.sql.*;
+import java.util.Locale;
 
 
 public class ParkingBD {
@@ -18,6 +19,83 @@ public class ParkingBD {
             return sens;
         }
         return null;
+    }
+
+    public int parkingBorne(String id) throws SQLException {
+        PreparedStatement ps = c.prepareStatement("SELECT idparking FROM borne WHERE idborne = ? ;");
+        ps.setString(1, id);
+        ResultSet rs = ps.executeQuery();
+        if(rs.next()){
+            return rs.getInt(1);
+        }
+        return 0;
+    }
+
+
+    public boolean estPresent(String immat) throws SQLException{
+        PreparedStatement ps = c.prepareStatement("SELECT dateheuresortie FROM stationnement " +
+                "WHERE immatriculation = ? AND dateheuresortie IS NULL ;");
+        ps.setString(1, immat);
+        ResultSet rs = ps.executeQuery();
+        return rs.next();
+    }
+
+    public boolean estCouvert(String immat) throws SQLException{
+        PreparedStatement ps = c.prepareStatement("SELECT idabonnement FROM couvrir c " +
+                "WHERE immatriculation = ? ;");
+        ps.setString(1, immat);
+        ResultSet rs = ps.executeQuery();
+        if(rs.next()){
+            return true;
+        }
+        return false;
+    }
+
+    public boolean aAbonnementValide(String immat) throws SQLException{
+        PreparedStatement ps = c.prepareStatement("SELECT statutabonnement FROM couvrir c " +
+                "JOIN abonnement a ON c.idabonnement = a.idabonnement " +
+                "WHERE immatriculation = ? AND CURRENT_DATE > a.datedebut AND CURRENT_DATE < a.datefin ;");
+        ps.setString(1, immat);
+        ResultSet rs = ps.executeQuery();
+        while(rs.next()){
+            if(rs.getString("statutabonnement").equals("actif")){
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean entrer(String immat,int idparking) throws SQLException{
+        try {
+            c.setAutoCommit(false);
+            PreparedStatement ps1 = c.prepareStatement("SELECT nbplacestotal FROM parking WHERE idparking = ? FOR UPDATE;");
+            ps1.setInt(1, idparking);
+            PreparedStatement ps2 = c.prepareStatement("SELECT COUNT(*) FROM stationnement WHERE dateheuresortie IS NULL AND idparking = ?;");
+            ps2.setInt(1, idparking);
+            ResultSet rs1 = ps1.executeQuery();
+            ResultSet rs2 = ps2.executeQuery();
+            if (rs1.next() && rs2.next()) {
+                if (rs2.getInt(1) >= rs1.getInt(1)) {
+                    c.rollback();
+                    return false;
+                }
+                PreparedStatement insert = c.prepareStatement("INSERT INTO stationnement (immatriculation,idparking) VALUES " +
+                        "(?,?)");
+                insert.setString(1, immat);
+                insert.setInt(2, idparking);
+                insert.execute();
+                c.commit();
+                return true;
+            }
+        }
+        catch (SQLException ex) {
+            c.rollback();
+            throw ex;
+        }
+        finally{
+            c.setAutoCommit(true);
+        }
+        throw new SQLException("parking " + idparking + " introuvable");
     }
 
 

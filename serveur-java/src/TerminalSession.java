@@ -11,6 +11,7 @@ public class TerminalSession implements Runnable {
     private final Socket socket;
     private static final String PLAQUE_FORMAT = "(?!SS|WW)[A-HJ-NP-TV-Z]{2}-(?!000)[0-9]{3}-(?!SS)[A-HJ-NP-TV-Z]{2}";
     private String sens = null;
+    private int idParking;
 
 
     public TerminalSession(Socket socket) {
@@ -37,6 +38,7 @@ public class TerminalSession implements Runnable {
                                         throw new ProtocoleException("syntaxe");
                                     }
                                     String borneID = msg.getOptions("id");
+                                    idParking = parking.parkingBorne(borneID);
                                     sens = parking.sensBorne(borneID);
                                     if(sens==null){
                                         throw new ProtocoleException("borne_inconnue");
@@ -57,10 +59,30 @@ public class TerminalSession implements Runnable {
                                     if(!immat.matches(PLAQUE_FORMAT)){
                                         throw new ProtocoleException("plaque_invalide");
                                     }
-                                    out.println("OK");
+                                    if (parking.estPresent(immat)) {
+                                        throw new ProtocoleException("deja_present");
+                                    }
+                                    if (!parking.estCouvert(immat)) {
+                                        out.println("REFUS motif=non_abonne");
+                                    } else if (!parking.aAbonnementValide(immat)) {
+                                        out.println("REFUS motif=abonnement_expire");
+                                    } else if (!parking.entrer(immat, idParking)) {
+                                        out.println("REFUS motif=complet");
+                                    } else {
+                                        out.println("OUVRE");
+                                    }
                                     break;
                                 }
                                 throw new ProtocoleException("commande_refusee");
+                            case "SORTIE" :
+                                if(sens==null){
+                                    throw new ProtocoleException("borne_non_identifiee");
+                                }
+                                if(!sens.equals("S")){
+                                    throw new ProtocoleException("commande_refusee");
+                                }
+                                out.println("OK sens=" + sens);
+                                break;
                             case "BYE":
                                 if(msg.getNbParam()>= 1 ){
                                     throw new ProtocoleException("syntaxe");
@@ -76,7 +98,8 @@ public class TerminalSession implements Runnable {
                 catch (ProtocoleException e){
                     out.println("ERR motif=" + e.getMotif());
                 }
-                catch(SQLException e){
+                catch (SQLException e) {
+                    System.err.println("Erreur SQL : " + e.getMessage());
                     out.println("ERR motif=erreur_serveur");
                 }
             }
