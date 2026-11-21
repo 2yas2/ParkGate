@@ -1,0 +1,7 @@
+.idea/
+out/
+*.iml
+*.class
+config.properties
+config.php
+__pycache__/
