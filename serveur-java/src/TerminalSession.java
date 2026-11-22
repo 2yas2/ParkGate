@@ -4,11 +4,14 @@ import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.Socket;
 import java.sql.SQLException;
+import java.util.logging.Logger;
 
 
 public class TerminalSession implements Runnable {
 
+    private static final Logger LOG = Logger.getLogger("parking");
     private final Socket socket;
+    private PrintWriter out;
     private static final String PLAQUE_FORMAT = "(?!SS|WW)[A-HJ-NP-TV-Z]{2}-(?!000)[0-9]{3}-(?!SS)[A-HJ-NP-TV-Z]{2}";
     private String sens = null;
     private int idParking;
@@ -19,10 +22,15 @@ public class TerminalSession implements Runnable {
         this.socket = socket;
     }
 
+    private void repondre(String reponse) {
+        out.println(reponse);
+        LOG.info("[" + idBorne + "] -> " + reponse);
+    }
+
     public void run() {
         try{
             BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
-            PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
+            out = new PrintWriter(socket.getOutputStream(), true);
             ParkingBD parking = new ParkingBD();
             boolean fin = false;
             while(!fin){
@@ -31,6 +39,7 @@ public class TerminalSession implements Runnable {
                     if (line==null) {
                         fin = true;
                     } else {
+                        LOG.info("[" + idBorne + "] <- " + line);
                         Messages msg = new Messages(line);
                         switch (msg.getCommand()) {
                             case "BORNE" :
@@ -44,7 +53,7 @@ public class TerminalSession implements Runnable {
                                     if(sens==null){
                                         throw new ProtocoleException("borne_inconnue");
                                     }
-                                    out.println("OK sens=" + sens);
+                                    repondre("OK sens=" + sens);
                                     break;
                                 }
                                 throw new ProtocoleException("syntaxe");
@@ -64,14 +73,14 @@ public class TerminalSession implements Runnable {
                                         throw new ProtocoleException("deja_present");
                                     }
                                     if (!parking.estCouvert(immat)) {
-                                        out.println("REFUS motif=non_abonne");
+                                        repondre("REFUS motif=non_abonne");
                                     } else if (!parking.aAbonnementValide(immat)) {
-                                        out.println("REFUS motif=abonnement_expire");
+                                        repondre("REFUS motif=abonnement_expire");
                                     } else if (!parking.entrer(immat, idParking)) {
-                                        out.println("REFUS motif=complet");
+                                        repondre("REFUS motif=complet");
                                     }
                                     else{
-                                        out.println("OUVRE");
+                                        repondre("OUVRE");
                                     }
                                     break;
                                 }
@@ -88,20 +97,20 @@ public class TerminalSession implements Runnable {
                                 }
                                 String immatriculation = msg.getOptions("immat");
                                 if(!msg.getOptions("immat").matches(PLAQUE_FORMAT)) {
-                                    out.println("OUVRE incident=" + parking.creerIncident("plaque illisible", immatriculation, idBorne));
+                                    repondre("OUVRE incident=" + parking.creerIncident("plaque illisible", immatriculation, idBorne));
                                 }
                                 else if(!parking.sortir(immatriculation)) {
-                                    out.println("OUVRE incident="+parking.creerIncident("sortie sans entree", immatriculation, idBorne));
+                                    repondre("OUVRE incident="+parking.creerIncident("sortie sans entree", immatriculation, idBorne));
                                 }
                                 else{
-                                    out.println("OUVRE");
+                                    repondre("OUVRE");
                                 }
                                 break;
                             case "BYE":
                                 if(msg.getNbParam()>= 1 ){
                                     throw new ProtocoleException("syntaxe");
                                 }
-                                out.println("OK");
+                                repondre("OK");
                                 fin = true;
                                 break;
                             case "PLACES" :
@@ -114,7 +123,7 @@ public class TerminalSession implements Runnable {
                                 else if(msg.getNbParam()!= 0){
                                     throw new ProtocoleException("syntaxe");
                                 }
-                                out.println("OK libres=" + parking.getPlaces(idParking));
+                                repondre("OK libres=" + parking.getPlaces(idParking));
                                 break;
                             case "INCIDENT" :
                                 if(sens==null){
@@ -129,11 +138,11 @@ public class TerminalSession implements Runnable {
                                 }
 
                                 if(msg.getOptions("type").equals("ILLISIBLE")){
-                                    out.println("OK incident=" +  parking.creerIncident("plaque illisible",immat,idBorne));
+                                    repondre("OK incident=" +  parking.creerIncident("plaque illisible",immat,idBorne));
 
                                 }
                                 else if(msg.getOptions("type").equals("FORCE")){
-                                    out.println("OK incident=" + parking.creerIncident("passage en force", immat,idBorne ));
+                                    repondre("OK incident=" + parking.creerIncident("passage en force", immat,idBorne ));
                                 }
                                 else{
                                     throw new ProtocoleException("type_inconnu");
@@ -145,22 +154,22 @@ public class TerminalSession implements Runnable {
                     }
                 }
                 catch (ProtocoleException e){
-                    out.println("ERR motif=" + e.getMotif());
+                    repondre("ERR motif=" + e.getMotif());
                 }
                 catch (SQLException e) {
-                    System.err.println("Erreur SQL : " + e.getMessage());
-                    out.println("ERR motif=erreur_serveur");
+                    LOG.severe("Erreur SQL : " + e.getMessage());
+                    repondre("ERR motif=erreur_serveur");
                 }
             }
-            System.out.println("Client Disconnected");
+            LOG.info("[" + idBorne + "] Client Disconnected");
             parking.close();
             in.close();
         }
         catch (IOException e){
-            System.err.println(" ERROR : "+ e.getMessage());
+            LOG.warning("ERROR : " + e.getMessage());
         }
         catch (SQLException e){
-            System.err.println("SQL Erreur : "+ e.getMessage());
+            LOG.severe("SQL Erreur : " + e.getMessage());
         }
     }
 
