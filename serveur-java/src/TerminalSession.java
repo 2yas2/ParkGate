@@ -12,6 +12,7 @@ public class TerminalSession implements Runnable {
     private static final String PLAQUE_FORMAT = "(?!SS|WW)[A-HJ-NP-TV-Z]{2}-(?!000)[0-9]{3}-(?!SS)[A-HJ-NP-TV-Z]{2}";
     private String sens = null;
     private int idParking;
+    private String idBorne;
 
 
     public TerminalSession(Socket socket) {
@@ -37,9 +38,9 @@ public class TerminalSession implements Runnable {
                                     if(msg.getOptions("id")==null){
                                         throw new ProtocoleException("syntaxe");
                                     }
-                                    String borneID = msg.getOptions("id");
-                                    idParking = parking.parkingBorne(borneID);
-                                    sens = parking.sensBorne(borneID);
+                                    idBorne = msg.getOptions("id");
+                                    idParking = parking.parkingBorne(idBorne);
+                                    sens = parking.sensBorne(idBorne);
                                     if(sens==null){
                                         throw new ProtocoleException("borne_inconnue");
                                     }
@@ -68,7 +69,8 @@ public class TerminalSession implements Runnable {
                                         out.println("REFUS motif=abonnement_expire");
                                     } else if (!parking.entrer(immat, idParking)) {
                                         out.println("REFUS motif=complet");
-                                    } else {
+                                    }
+                                    else{
                                         out.println("OUVRE");
                                     }
                                     break;
@@ -81,7 +83,19 @@ public class TerminalSession implements Runnable {
                                 if(!sens.equals("S")){
                                     throw new ProtocoleException("commande_refusee");
                                 }
-                                out.println("OK sens=" + sens);
+                                if(msg.getNbParam()!=1){
+                                    throw new ProtocoleException("syntaxe");
+                                }
+                                String immatriculation = msg.getOptions("immat");
+                                if(!msg.getOptions("immat").matches(PLAQUE_FORMAT)) {
+                                    out.println("OUVRE incident=" + parking.creerIncident("plaque illisible", immatriculation, idBorne));
+                                }
+                                else if(!parking.sortir(immatriculation)) {
+                                    out.println("OUVRE incident="+parking.creerIncident("sortie sans entree", immatriculation, idBorne));
+                                }
+                                else{
+                                    out.println("OUVRE");
+                                }
                                 break;
                             case "BYE":
                                 if(msg.getNbParam()>= 1 ){
@@ -89,6 +103,41 @@ public class TerminalSession implements Runnable {
                                 }
                                 out.println("OK");
                                 fin = true;
+                                break;
+                            case "PLACES" :
+                                if(sens==null){
+                                    throw new ProtocoleException("borne_non_identifiee");
+                                }
+                                else if(sens.equals("S")){
+                                    throw new ProtocoleException("commande_refusee");
+                                }
+                                else if(msg.getNbParam()!= 0){
+                                    throw new ProtocoleException("syntaxe");
+                                }
+                                out.println("OK libres=" + parking.getPlaces(idParking));
+                                break;
+                            case "INCIDENT" :
+                                if(sens==null){
+                                    throw new ProtocoleException("borne_non_identifiee");
+                                }
+                                String immat = null;
+                                if(msg.getNbParam()==2){
+                                    immat = msg.getOptions("immat");
+                                }
+                                else if(msg.getNbParam()!=1){
+                                    throw new ProtocoleException("syntaxe");
+                                }
+
+                                if(msg.getOptions("type").equals("ILLISIBLE")){
+                                    out.println("OK incident=" +  parking.creerIncident("plaque illisible",immat,idBorne));
+
+                                }
+                                else if(msg.getOptions("type").equals("FORCE")){
+                                    out.println("OK incident=" + parking.creerIncident("passage en force", immat,idBorne ));
+                                }
+                                else{
+                                    throw new ProtocoleException("type_inconnu");
+                                }
                                 break;
                             default:
                                 throw new ProtocoleException("commande_inconnue");

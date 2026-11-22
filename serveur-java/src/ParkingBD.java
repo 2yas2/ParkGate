@@ -54,7 +54,7 @@ public class ParkingBD {
     public boolean aAbonnementValide(String immat) throws SQLException{
         PreparedStatement ps = c.prepareStatement("SELECT statutabonnement FROM couvrir c " +
                 "JOIN abonnement a ON c.idabonnement = a.idabonnement " +
-                "WHERE immatriculation = ? AND CURRENT_DATE > a.datedebut AND CURRENT_DATE < a.datefin ;");
+                "WHERE immatriculation = ? AND CURRENT_DATE BETWEEN a.datedebut AND a.datefin ;");
         ps.setString(1, immat);
         ResultSet rs = ps.executeQuery();
         while(rs.next()){
@@ -96,6 +96,40 @@ public class ParkingBD {
             c.setAutoCommit(true);
         }
         throw new SQLException("parking " + idparking + " introuvable");
+    }
+
+    public boolean sortir(String immat) throws SQLException{
+        PreparedStatement ps = c.prepareStatement("UPDATE stationnement SET dateheuresortie = now() " +
+                "WHERE immatriculation = ? AND dateheuresortie IS NULL");
+        ps.setString(1, immat);
+        int rs = ps.executeUpdate();
+        return rs>0;
+    }
+
+    public int creerIncident(String type,String plaque, String idBorne) throws SQLException{
+        PreparedStatement ps = c.prepareStatement("INSERT INTO incident (typeincident,plaquelue,idborne) VALUES " +
+                "(?,?,?) " +
+                "RETURNING idincident;" );
+        ps.setString(1, type);
+        ps.setString(2, plaque);
+        ps.setString(3, idBorne);
+        ResultSet rs = ps.executeQuery();
+        rs.next();
+        return rs.getInt("idincident");
+    }
+
+    public int getPlaces(int idParking) throws SQLException{
+        PreparedStatement ps1 = c.prepareStatement("SELECT nbplacestotal FROM parking WHERE idparking = ? ;");
+        PreparedStatement ps2 = c.prepareStatement("SELECT COUNT(*) AS nbplaceoccupe FROM stationnement WHERE dateheuresortie IS NULL AND idparking = ? ;");
+        ps1.setInt(1, idParking);
+        ps2.setInt(1,idParking);
+        ResultSet rs1 = ps1.executeQuery();
+        ResultSet rs2 = ps2.executeQuery();
+        if (rs1.next() && rs2.next()) {
+            return rs1.getInt("nbplacestotal") -  rs2.getInt("nbplaceoccupe");
+        }
+        return 0;
+
     }
 
 
