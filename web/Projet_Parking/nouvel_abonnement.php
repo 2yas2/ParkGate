@@ -47,7 +47,6 @@ unset($_SESSION['messageAbonnement']);
 $_SESSION['jetonAbonnement'] ??= bin2hex(random_bytes(32));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $nouvelAbonne = ($_POST['idAbonne'] ?? '') === 'nouveau';
     $idAbonne = filter_input(INPUT_POST, 'idAbonne', FILTER_VALIDATE_INT);
     $idFormule = filter_input(INPUT_POST, 'idFormule', FILTER_VALIDATE_INT);
     $choixVehicule = filter_input(INPUT_POST, 'immatriculation') ?? '';
@@ -66,55 +65,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!hash_equals($_SESSION['jetonAbonnement'], $jeton)) {
         $message = 'Rechargez le formulaire avant de réessayer.';
-    } elseif ((!$nouvelAbonne && !$idAbonne) || !$idFormule || $plaque === '') {
+    } elseif (!$idAbonne || !$idFormule || $plaque === '') {
         $message = 'Choisissez un abonné, une formule et un véhicule.';
     } elseif ($debut === '' || $fin === '' || $debut < '2020-01-01' || $fin <= $debut) {
         $message = 'Vérifiez les dates : la fin doit être après le début.';
     } else {
         try {
             $pdo->beginTransaction();
-
-            if ($nouvelAbonne) {
-                $prenom = trim(filter_input(INPUT_POST, 'nouveauPrenom') ?? '');
-                $nom = trim(filter_input(INPUT_POST, 'nouveauNom') ?? '');
-                $email = trim(filter_input(INPUT_POST, 'nouvelEmail') ?? '');
-                $login = trim(filter_input(INPUT_POST, 'nouveauLogin') ?? '');
-                $motDePasse = filter_input(INPUT_POST, 'nouveauMdp') ?? '';
-
-                if ($prenom === '' || $nom === '' || $motDePasse === '') {
-                    throw new DomainException('Renseignez le prénom, le nom et le mot de passe.');
-                }
-
-                if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                    throw new DomainException('Adresse e-mail invalide.');
-                }
-
-                if (!preg_match('/^[a-z0-9]{1,30}$/D', $login)) {
-                    throw new DomainException('Identifiant invalide : utilisez des minuscules ou des chiffres.');
-                }
-
-                $creationAbonne = $pdo->prepare(
-                    "INSERT INTO Utilisateur
-                        (prenomAbonne, nomAbonne, emailAbonne, login, motDePasse, roleUtilisateur)
-                    VALUES (:prenom, :nom, :email, :login, :hash, 'abonne')
-                    ON CONFLICT DO NOTHING
-                    RETURNING idUtilisateur"
-                );
-
-                $creationAbonne->execute([
-                    'prenom' => $prenom,
-                    'nom' => $nom,
-                    'email' => $email,
-                    'login' => $login,
-                    'hash' => password_hash($motDePasse, PASSWORD_DEFAULT)
-                ]);
-
-                $idAbonne = $creationAbonne->fetchColumn();
-
-                if ($idAbonne === false) {
-                    throw new DomainException('Cet identifiant ou cette adresse e-mail est déjà utilisé.');
-                }
-            }
 
             if (!$nouveauVehicule) {
                 $verrou = $pdo->prepare(
@@ -234,7 +191,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <label for="abonne">Abonné</label>
                 <select id="abonne" name="idAbonne" required>
                     <option value="">Choisir un abonné</option>
-                    <option value="nouveau">Ajouter un nouvel abonné</option>
                     <?php foreach ($abonnes as $abonne) { ?>
                         <option value="<?= (int) $abonne['id'] ?>"
                             <?= (int) $abonne['id'] === $idAbonneChoisi ? 'selected' : '' ?>>
@@ -243,32 +199,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <?php } ?>
                 </select>
             </p>
-
-            <details>
-                <summary>Informations à remplir pour un nouvel abonné</summary>
-
-                <p>
-                    <label for="nouveauPrenom">Prénom</label>
-                    <input id="nouveauPrenom" name="nouveauPrenom" type="text" maxlength="30">
-                </p>
-                <p>
-                    <label for="nouveauNom">Nom</label>
-                    <input id="nouveauNom" name="nouveauNom" type="text" maxlength="40">
-                </p>
-                <p>
-                    <label for="nouvelEmail">E-mail</label>
-                    <input id="nouvelEmail" name="nouvelEmail" type="email" maxlength="100">
-                </p>
-                <p>
-                    <label for="nouveauLogin">Identifiant</label>
-                    <input id="nouveauLogin" name="nouveauLogin" type="text" maxlength="30">
-                </p>
-                <p>
-                    <label for="nouveauMdp">Mot de passe</label>
-                    <input id="nouveauMdp" name="nouveauMdp" type="password"
-                        autocomplete="new-password">
-                </p>
-            </details>
+            <p>Le client doit d'abord créer son compte sur la page d'inscription du site.</p>
 
             <p>
                 <label for="formule">Formule</label>

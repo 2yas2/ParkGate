@@ -1,4 +1,5 @@
 import java.io.IOException;
+import java.net.BindException;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.logging.FileHandler;
@@ -14,14 +15,44 @@ public class Server {
         fichier.setFormatter(new SimpleFormatter());
         log.addHandler(fichier);
 
-        ServerSocket ss = new ServerSocket(5000);
+        if (args.length > 1) {
+            log.severe("Usage : java Server [port]");
+            System.exit(1);
+        }
+
+        int port = 5000;
+        if (args.length == 1) {
+            try {
+                port = Integer.parseInt(args[0].trim());
+            } catch (NumberFormatException e) {
+                log.severe("\"" + args[0] + "\" n'est pas un nombre");
+                System.exit(1);
+            }
+            if (port < 1 || port > 65535) {
+                log.severe("Le port doit être entre 1 et 65535");
+                System.exit(1);
+            }
+        }
+        ServerSocket ss;
+        try {
+            ss = new ServerSocket(port);
+        } catch (BindException e) {
+            log.severe("Port " + port + " inutilisable : " + e.getMessage());
+            System.exit(1);
+            return;
+        }
         log.info("Server started");
-        while(true){
-            Socket socket = ss.accept();
-            log.info("Server connected");
-            TerminalSession sb = new TerminalSession(socket);
-            Thread thread = new Thread(sb);
-            thread.start();
+
+        while (true) {
+            try {
+                Socket socket = ss.accept();
+                log.info("Server connected");
+                TerminalSession sb = new TerminalSession(socket);
+                Thread thread = new Thread(sb);
+                thread.start();
+            } catch (IOException e) {
+                log.warning("Connexion ratée : " + e.getMessage());
+            }
         }
     }
 }

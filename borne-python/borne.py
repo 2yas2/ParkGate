@@ -2,13 +2,34 @@ import socket
 import sys
 import threading
 import time
-# 2 éléments attendus : nom du script et id de la borne
-if len(sys.argv) != 2:
-    print("Utilisation : py borne.py ENTREE-1")
+
+
+if not 2 <= len(sys.argv) <= 4:
+    print("Utilisation : py borne.py IDENTIFIANT [adresse] [port]")
     sys.exit(1)
 
 # sys.argv[0] => "borne.py" | sys.argv[1] => l'identifiant 
 id_borne = sys.argv[1]
+
+#Valeurs utilisées  
+adresse = "127.0.0.1"
+port = 5000
+
+#si Adresse est donnée alors utiliser celle du lancement
+if len(sys.argv) >= 3:
+    adresse = sys.argv[2]
+
+#Vérifier que le port est valide
+if len(sys.argv) == 4:
+    try:
+        port = int(sys.argv[3])
+    except ValueError:
+        print("Port invalide : indique un nombre entier entre 1 et 65535.")
+        sys.exit(1)
+
+    if not 1 <= port <= 65535:
+        print("Port invalide : indique un nombre entier entre 1 et 65535.")
+        sys.exit(1)
 
 def lire_reponse(lecteur,commande):
     reponse = lecteur.readline().strip()
@@ -20,7 +41,7 @@ def afficher_places():
     while True:
         try:
             # Afficheur utilise sa propre connexion avec Java
-            with socket.create_connection(("127.0.0.1", 5000), timeout=3) as connexion:
+            with socket.create_connection((adresse, port), timeout=3) as connexion:
                 with connexion.makefile("r", encoding="utf-8") as lecteur:
                     commande = f"BORNE id={id_borne}\n"
                     connexion.sendall(commande.encode("utf-8"))
@@ -34,7 +55,7 @@ def afficher_places():
                         resultat = lire_reponse(lecteur,"PLACES")
 
                         if resultat.startswith("OK libres="):
-                            # "OK libres=114" => "114".
+                            # "OK libres=114" => "114"
                             nombre = resultat.removeprefix("OK libres=")
                             print(f"\nPlaces libres : {nombre}", flush=True)
                         else:
@@ -59,20 +80,29 @@ threading.Thread(target=afficher_places, daemon=True).start()
 while True: 
     # Prend la plaque en entrée 
     try: 
-        plaque = input("Tapez une plaque puis appuie sur Entrée ou Tapez QUITTER pour quitter:")
+        plaque = input("Tapez une plaque puis appuie sur Entrée ou Tapez QUITTER pour quitter:").strip()
     except EOFError:
         break
     #Quitter le programme   
-    if plaque.strip().upper() == "QUITTER":
+    if plaque.upper() == "QUITTER":
         break
     #Ignorer une ligne vide (s'il y a) avant d'ouvrir une connexion 
-    if not plaque.strip():
+    if not plaque:
+        continue
+    
+    # Un espace intérieur ou un signe = ou plus de 15 caractères entraîne un refus
+    contient_espace = any(caractere.isspace() for caractere in plaque)
+
+    if contient_espace or "=" in plaque or len(plaque) > 15:
+        print("Plaque refusée par la borne :", plaque)
+        print("Saisis au maximum 15 caractères, sans espace ni signe =.")
         continue
 
     print("Voici la plaque :", plaque)
+
     try:
-    # Overture d'une connexion sur l'adresse 127.0.0.1 port 5000 avec temps limite de 3s
-       with socket.create_connection(("127.0.0.1",5000), timeout=3) as connexion:
+    # Overture d'une connexion sur l'adresse et le port avec temps limite de 3s
+       with socket.create_connection((adresse,port), timeout=3) as connexion:
            commande = f"BORNE id={id_borne}\n"
            #Envoie de la commande 
            connexion.sendall(commande.encode("utf-8"))
@@ -93,13 +123,13 @@ while True:
                    action = None
                    print("Identification refusée, Plaque non envoyée")
 
-               if action is not None and plaque.strip().upper() == "FORCE":
+               if action is not None and plaque.upper() == "FORCE":
                    # Passage en FORCE 
                    connexion.sendall(b"INCIDENT type=FORCE\n")
                    reponse_incident = lire_reponse(lecteur, "INCIDENT type=FORCE")
                    print("Signalement :", reponse_incident)
 
-               elif action is not None and plaque.strip().upper() == "PLACES":
+               elif action is not None and plaque.upper() == "PLACES":
                    #Borne entrée demande les places libres
                    if action == "ENTREE":
                        connexion.sendall(b"PLACES\n")

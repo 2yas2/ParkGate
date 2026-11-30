@@ -27,15 +27,38 @@ public class TerminalSession implements Runnable {
         LOG.info("[" + idBorne + "] -> " + reponse);
     }
 
+    private static String lireLigne(BufferedReader in) throws IOException, ProtocoleException {
+        StringBuilder ligne = new StringBuilder();
+        int c = in.read();
+        if (c == -1) {
+            return null;
+        }
+        while (c != -1 && c != '\n') {
+            if (ligne.length() >= 256) {
+                while (c != -1 && c != '\n') {
+                    c = in.read();
+                }
+                throw new ProtocoleException("ligne_trop_longue");
+            }
+            if (c != '\r') {
+                ligne.append((char) c);
+            }
+            c = in.read();
+        }
+        return ligne.toString();
+    }
+
     public void run() {
+        ParkingBD parking = null;
         try{
+            socket.setSoTimeout(30000);
             BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
             out = new PrintWriter(socket.getOutputStream(), true);
-            ParkingBD parking = new ParkingBD();
+            parking = new ParkingBD();
             boolean fin = false;
             while(!fin){
                 try {
-                    String line = in.readLine();
+                    String line = lireLigne(in);
                     if (line==null) {
                         fin = true;
                     } else {
@@ -132,6 +155,9 @@ public class TerminalSession implements Runnable {
                                 String immat = null;
                                 if(msg.getNbParam()==2){
                                     immat = msg.getOptions("immat");
+                                    if (!immat.matches("[A-Za-z0-9-]{1,15}")) {
+                                        throw new ProtocoleException("plaque_invalide");
+                                    }
                                 }
                                 else if(msg.getNbParam()!=1){
                                     throw new ProtocoleException("syntaxe");
@@ -162,14 +188,23 @@ public class TerminalSession implements Runnable {
                 }
             }
             LOG.info("[" + idBorne + "] Client Disconnected");
-            parking.close();
-            in.close();
         }
         catch (IOException e){
             LOG.warning("ERROR : " + e.getMessage());
         }
         catch (SQLException e){
             LOG.severe("SQL Erreur : " + e.getMessage());
+        }
+        finally {
+            try {
+                if (parking != null) {
+                    parking.close();
+                }
+                socket.close();
+            }
+            catch (IOException | SQLException e) {
+                LOG.warning("Fermeture : " + e.getMessage());
+            }
         }
     }
 

@@ -1,7 +1,6 @@
-.idea/
 out/
+.idea/
 *.iml
 *.class
-config.properties
-config.php
+serveur.log*
 __pycache__/

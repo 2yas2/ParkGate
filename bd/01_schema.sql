@@ -1,8 +1,3 @@
--- 01_schema.sql : base "parking" (version simple, sans fonctions ni déclencheurs).
--- Les règles métier non déclaratives sont appliquées par le code :
---   capacité du parking      -> serveur Java (transaction + SELECT ... FOR UPDATE)
---   rôles, formules, bornes  -> site PHP
-
 DROP TABLE IF EXISTS Stationnement, Couvrir, Vehicule, Abonnement, Formule,
     Utilisateur, Incident, BorneEntree, BorneSortie, Borne, Parking CASCADE;
 
@@ -19,7 +14,6 @@ CREATE TABLE Borne (
     idParking INT         NOT NULL REFERENCES Parking (idParking) 
 );
 
--- Héritage : une borne d'entrée ou de sortie (la table mère garde le sens).
 CREATE TABLE BorneEntree (
     idBorne VARCHAR(20) PRIMARY KEY REFERENCES Borne (idBorne) ON DELETE CASCADE
 );
@@ -48,7 +42,6 @@ CREATE TABLE Utilisateur (
     prenomAbonne    VARCHAR(30),
     emailAbonne     VARCHAR(100) UNIQUE CHECK (emailAbonne LIKE '%@%.%'),
     telAbonne       CHAR(10)     CHECK (telAbonne ~ '^[0-9]{10}$'),
-    -- un abonné a nom, prénom et email ; le gérant n'en a pas
     CHECK ((roleUtilisateur = 'abonne' AND nomAbonne IS NOT NULL
             AND prenomAbonne IS NOT NULL AND emailAbonne IS NOT NULL)
         OR (roleUtilisateur = 'gerant' AND nomAbonne IS NULL
@@ -75,7 +68,6 @@ CREATE TABLE Abonnement (
     CHECK (dateFin > dateDebut)
 );
 
--- Plaque française SIV : lettres sans I, O, U ; nombre 001 à 999 ; pas de SS, pas de WW au début.
 CREATE TABLE Vehicule (
     immatriculation CHAR(9)     PRIMARY KEY CHECK (immatriculation ~
                     '^(?!SS|WW)[A-HJ-NP-TV-Z]{2}-(?!000)[0-9]{3}-(?!SS)[A-HJ-NP-TV-Z]{2}$'),
@@ -83,7 +75,6 @@ CREATE TABLE Vehicule (
     modeleVehicule  VARCHAR(50) NOT NULL
 );
 
--- Association N-N : un abonnement couvre un ou plusieurs véhicules.
 CREATE TABLE Couvrir (
     idAbonnement    INT     REFERENCES Abonnement (idAbonnement) ON DELETE CASCADE,
     immatriculation CHAR(9) REFERENCES Vehicule (immatriculation),
@@ -99,6 +90,5 @@ CREATE TABLE Stationnement (
     CHECK (dateHeureSortie IS NULL OR dateHeureSortie > dateHeureEntree)
 );
 
--- Un véhicule n'a qu'un seul stationnement en cours (sortie encore vide).
 CREATE UNIQUE INDEX un_stationnement_en_cours
     ON Stationnement (immatriculation) WHERE dateHeureSortie IS NULL;

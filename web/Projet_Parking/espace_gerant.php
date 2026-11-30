@@ -219,6 +219,7 @@ try {
         <?php require __DIR__ . '/bouton_deconnexion.php'; ?>
 
         <a href="nouvel_abonnement.php">Créer un abonnement</a>
+        <a href="ajouter_vehicule.php">Ajouter un véhicule à un abonnement</a>
 
         <section>
             <h2>Véhicules présents dans le parking</h2>

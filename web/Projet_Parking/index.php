@@ -53,6 +53,7 @@ try {
             <span class="symbole" aria-hidden="true">P</span>
             <span>Les Tilleuls</span>
             <a href="connexion.php" style="color: white;">Se connecter</a>
+            <a href="inscription.php" style="color: white;">Créer un compte</a>
         </div>
     </header>
 
@@ -94,7 +95,8 @@ try {
                     <?php } ?>
                 </tbody>
             </table>
-            <p>Pour souscrire, adressez-vous au gérant du parking.</p>
+            <p>Pour souscrire, créez d'abord votre compte en ligne, puis présentez-vous au gérant du parking : il choisit avec vous la formule et rattache votre véhicule à votre abonnement.</p>
+            <a href="inscription.php">Créer un compte</a>
         </section>
     </main>
 </body>
